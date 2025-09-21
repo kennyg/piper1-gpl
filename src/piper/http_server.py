@@ -129,7 +129,7 @@ def main() -> None:
             if model_id in voices_dict:
                 continue
 
-            with open(config_path, "r", encoding="utf-8") as config_file:
+            with open(config_path, encoding="utf-8") as config_file:
                 voices_dict[model_id] = json.load(config_file)
 
         return voices_dict

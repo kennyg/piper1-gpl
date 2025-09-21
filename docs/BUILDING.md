@@ -13,27 +13,26 @@ To create a dev environment:
 ``` sh
 git clone https://github.com/OHF-voice/piper1-gpl.git
 cd piper1-gpl
-python3 -m venv .venv
-source .venv/bin/activate
-python3 -m pip install -e .[dev]
+script/setup
 ```
 
-Next, run `script/dev_build` or manually build the extension:
+Or manually:
 
 ``` sh
-python3 setup.py build_ext --inplace
+uv sync --extra dev
+uv run python -m pip install --no-build-isolation -e .
 ```
 
 Now you should be able to use `script/run` or manually run Piper:
 
 ``` sh
-python3 -m piper --help
+uv run piper --help
 ```
 
-You can manually build wheels with:
+You can build wheels with:
 
 ``` sh
-python3 -m build
+uv build
 ```
 
 ## Design Decisions

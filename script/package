@@ -1,18 +1,12 @@
-#!/usr/bin/env python3
-import subprocess
-import venv
-from pathlib import Path
+#!/usr/bin/env bash
+set -e
 
-_DIR = Path(__file__).parent
-_PROGRAM_DIR = _DIR.parent
-_VENV_DIR = _PROGRAM_DIR / ".venv"
+# Change to project directory
+cd "$(dirname "$0")/.."
 
-if _VENV_DIR.exists():
-    context = venv.EnvBuilder().ensure_directories(_VENV_DIR)
-    python_exe = context.env_exe
-else:
-    python_exe = "python3"
+echo "📦 Building Python packages with uv..."
 
-subprocess.check_call(
-    [python_exe, "-m", "build", "--sdist", "--wheel"]
-)
+# Build source distribution and wheel using uv
+uv build --sdist --wheel
+
+echo "✅ Packages built in dist/"

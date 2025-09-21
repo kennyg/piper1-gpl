@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+set -e
+
+# Change to project directory
+cd "$(dirname "$0")/.."
+
+echo "🚀 Building Piper binary using uv environment (fast, modern Python tooling)..."
+
+# Make sure we have PyInstaller in the current environment
+echo "📦 Installing PyInstaller in current uv environment..."
+uv add --dev pyinstaller
+
+# Ensure the C++ extension is built
+if [ ! -f ".venv/lib/python3.11/site-packages/espeakbridge.so" ]; then
+    echo "🔨 Building C++ extension first..."
+    uv pip install --no-build-isolation -e .
+fi
+
+echo "✅ Using uv environment at: .venv"
+
+# Create entry point
+cat > piper_uv.py << 'EOF'
+#!/usr/bin/env python3
+"""Piper TTS Entry Point for uv environment"""
+def main():
+    from piper.__main__ import main as piper_main
+    piper_main()
+
+if __name__ == "__main__":
+    main()
+EOF
+
+# Use the current uv environment's PyInstaller
+echo "🔨 Building binary with current uv environment..."
+uv run pyinstaller \
+    --name piper \
+    --onefile \
+    --console \
+    --noconfirm \
+    --add-data "src/piper/espeak-ng-data:piper/espeak-ng-data" \
+    --add-data "src/piper/tashkeel:piper/tashkeel" \
+    --add-data "src/piper/py.typed:piper" \
+    --add-data "src/piper/espeakbridge.pyi:piper" \
+    --add-binary ".venv/lib/python3.11/site-packages/piper/espeakbridge.so:piper" \
+    --hidden-import piper \
+    --hidden-import piper.voice \
+    --hidden-import piper.config \
+    --hidden-import piper.phonemize_espeak \
+    --hidden-import piper.tashkeel \
+    --hidden-import espeakbridge \
+    --hidden-import onnxruntime \
+    --hidden-import numpy \
+    --hidden-import numpy.core._multiarray_umath \
+    --hidden-import numpy.core._multiarray_tests \
+    --hidden-import numpy.linalg.lapack_lite \
+    --hidden-import numpy.random.mtrand \
+    --collect-data numpy \
+    --collect-binaries numpy \
+    --collect-data onnxruntime \
+    --collect-binaries onnxruntime \
+    --exclude-module tkinter \
+    --exclude-module matplotlib \
+    --exclude-module PIL \
+    --exclude-module PyQt5 \
+    --exclude-module PyQt6 \
+    --exclude-module unittest \
+    --exclude-module test \
+    --paths src \
+    piper_uv.py
+
+# Test the binary
+if [ -f "dist/piper-uv" ]; then
+    echo ""
+    echo "✅ Binary built successfully!"
+    echo "📍 Location: dist/piper-uv"
+    echo "📦 Size: $(du -h dist/piper-uv | cut -f1)"
+    echo ""
+    echo "🧪 Testing binary..."
+    if ./dist/piper-uv --help > /dev/null 2>&1; then
+        echo "✅ Binary test passed!"
+        echo ""
+        echo "🎉 Usage: ./dist/piper-uv --model voice.onnx --output-file output.wav \"Hello!\""
+    else
+        echo "❌ Binary test failed - trying with debug output..."
+        echo "🔍 Debug output:"
+        ./dist/piper-uv --help || true
+    fi
+else
+    echo "❌ Binary build failed"
+fi
+
+# Clean up
+rm -f piper_uv.py piper_uv.spec
+
+echo ""
+echo "🏗️  uv-powered binary build complete!"

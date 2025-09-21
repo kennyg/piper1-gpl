@@ -1,36 +1,61 @@
-#!/usr/bin/env python3
-import argparse
-import subprocess
-import venv
-from pathlib import Path
+#!/usr/bin/env bash
+set -e
 
-_DIR = Path(__file__).parent
-_PROGRAM_DIR = _DIR.parent
-_VENV_DIR = _PROGRAM_DIR / ".venv"
-_MODULE_DIR = _PROGRAM_DIR / "src" / "piper"
+# Change to project directory
+cd "$(dirname "$0")/.."
 
-parser = argparse.ArgumentParser()
-parser.add_argument("--dev", action="store_true", help="Install dev requirements")
-parser.add_argument("--train", action="store_true", help="Install training requirements")
-args = parser.parse_args()
+echo "Setting up development environment with uv..."
 
-# Create virtual environment
-builder = venv.EnvBuilder(with_pip=True)
-context = builder.ensure_directories(_VENV_DIR)
-builder.create(_VENV_DIR)
+# Install uv if not already installed
+if ! command -v uv &> /dev/null; then
+    echo "Installing uv..."
+    curl -LsSf https://astral.sh/uv/install.sh | sh
+    source ~/.bashrc || source ~/.zshrc || true
+fi
 
-# Upgrade dependencies
-pip = [context.env_exe, "-m", "pip"]
-subprocess.check_call(pip + ["install", "--upgrade", "pip"])
-subprocess.check_call(pip + ["install", "--upgrade", "setuptools", "wheel"])
+# Parse arguments
+INSTALL_DEV=false
+INSTALL_TRAIN=false
 
-# Install requirements
-subprocess.check_call(pip + ["install", "-e", str(_PROGRAM_DIR)])
+for arg in "$@"; do
+    case $arg in
+        --dev)
+        INSTALL_DEV=true
+        shift
+        ;;
+        --train)
+        INSTALL_TRAIN=true
+        shift
+        ;;
+        *)
+        # Unknown option
+        ;;
+    esac
+done
 
-if args.dev:
-    # Install dev requirements
-    subprocess.check_call(pip + ["install", "-e", f"{_PROGRAM_DIR}[dev]"])
+# Default to dev if no specific extras requested
+if [ "$INSTALL_DEV" = false ] && [ "$INSTALL_TRAIN" = false ]; then
+    INSTALL_DEV=true
+fi
 
-if args.train:
-    # Install training requirements
-    subprocess.check_call(pip + ["install", "-e", f"{_PROGRAM_DIR}[train]"])
+# Build extra args for uv sync
+EXTRAS=""
+if [ "$INSTALL_DEV" = true ]; then
+    EXTRAS="$EXTRAS --extra dev"
+fi
+if [ "$INSTALL_TRAIN" = true ]; then
+    EXTRAS="$EXTRAS --extra train"
+fi
+
+# Sync dependencies
+echo "Syncing dependencies..."
+uv sync $EXTRAS
+
+echo "Building C++ extension..."
+uv run python -m pip install --no-build-isolation -e .
+
+echo "Setup complete! You can now use:"
+echo "  script/run --help"
+echo "  script/test"
+echo "  script/lint"
+echo "  script/format"

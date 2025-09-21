@@ -37,12 +37,12 @@ class TashkeelDiacritizer:
 
         # Load JSON maps
         with open(
-            model_dir / "input_id_map.json", "r", encoding="utf-8"
+            model_dir / "input_id_map.json", encoding="utf-8"
         ) as input_id_map_file:
             self.input_id_map: dict[str, int] = json.load(input_id_map_file)
 
         with open(
-            model_dir / "target_id_map.json", "r", encoding="utf-8"
+            model_dir / "target_id_map.json", encoding="utf-8"
         ) as target_id_map_file:
             target_id_map: dict[str, int] = json.load(target_id_map_file)
             self.id_target_map: dict[int, str] = {
@@ -52,7 +52,7 @@ class TashkeelDiacritizer:
         self.target_id_meta_chars: set[int] = {target_id_map[c] for c in [PAD]}
 
         with open(
-            model_dir / "hint_id_map.json", "r", encoding="utf-8"
+            model_dir / "hint_id_map.json", encoding="utf-8"
         ) as hint_id_map_file:
             self.hint_id_map: dict[str, int] = json.load(hint_id_map_file)
 

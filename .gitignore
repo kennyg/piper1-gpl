@@ -20,3 +20,31 @@ src/piper/train/vits/monotonic_align/core.c
 *.so
 
 lightning_logs/
+
+# Environment files
+.env
+.env.local
+
+# Downloaded voice models and demo files
+voices/
+demo/
+*.wav
+*.pcm
+
+# Build artifacts and temporary files
+build_env/
+uv.lock
+*.spec
+*.backup
+*.bak
+CMakeLists_system.txt
+pyproject_system.toml
+
+# Test and temporary files
+test_*.py
+*_test.wav
+global_test.wav
+
+# Claude and development artifacts
+.claude/
+.python-version

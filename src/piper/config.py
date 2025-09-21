@@ -1,8 +1,9 @@
 """Piper configuration"""
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, Final, Mapping, Optional, Sequence
+from typing import Any, Final, Optional
 
 DEFAULT_NOISE_SCALE: Final = 0.667
 DEFAULT_LENGTH_SCALE: Final = 1.0

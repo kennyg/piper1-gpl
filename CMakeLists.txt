@@ -82,8 +82,8 @@ else()
 endif()
 
 install(TARGETS espeakbridge
-    LIBRARY DESTINATION .
-    RUNTIME DESTINATION .
+    LIBRARY DESTINATION piper
+    RUNTIME DESTINATION piper
 )
 
 # Copy espeak-ng-data

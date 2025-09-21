@@ -546,7 +546,6 @@ class SynthesizerTrn(nn.Module):
         gin_channels: int = 0,
         use_sdp: bool = True,
     ):
-
         super().__init__()
         self.n_vocab = n_vocab
         self.spec_channels = spec_channels

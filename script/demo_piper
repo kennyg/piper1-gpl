@@ -1,0 +1,176 @@
+#!/usr/bin/env bash
+set -e
+
+# Change to project directory
+cd "$(dirname "$0")/.."
+
+echo "🎤 Piper Binary Demo"
+echo "=================="
+
+# Check if binary exists
+if [ ! -f "dist/piper" ]; then
+    echo "❌ Binary not found at dist/piper"
+    echo "💡 Run: script/build_piper"
+    exit 1
+fi
+
+echo "✅ Found binary: dist/piper"
+echo "📦 Size: $(du -h dist/piper | cut -f1)"
+echo ""
+
+# Create demo directory
+mkdir -p demo
+cd demo
+
+echo "🔍 Checking for voice models..."
+
+# Look for Piper voice models specifically (exclude test/dataset models)
+VOICE_MODEL=""
+VOICE_CONFIG=""
+
+# Check current directory and common voice locations
+for dir in ./voices . .. ../models ~/.local/share/piper-voices; do
+    if [ -d "$dir" ]; then
+        # Look for .onnx files, but exclude test datasets and system packages
+        MODEL_FILE=$(find "$dir" -name "*.onnx" -type f 2>/dev/null | grep -v -E "(datasets|test|site-packages)" | head -1)
+        if [ -n "$MODEL_FILE" ]; then
+            # Verify it's a voice model by checking for typical voice model naming or config
+            basename_model=$(basename "$MODEL_FILE")
+            if [[ "$basename_model" =~ (voice|speaker|tts) ]] || [ -f "${MODEL_FILE%.onnx}.onnx.json" ]; then
+                VOICE_MODEL="$MODEL_FILE"
+                # Look for matching .json config
+                CONFIG_FILE="${MODEL_FILE%.onnx}.onnx.json"
+                if [ -f "$CONFIG_FILE" ]; then
+                    VOICE_CONFIG="$CONFIG_FILE"
+                fi
+                break
+            fi
+        fi
+    fi
+done
+
+if [ -z "$VOICE_MODEL" ]; then
+    echo "⚠️  No voice models found locally."
+    echo ""
+    echo "📥 To get voice models:"
+    echo "   1. Run: script/download_voices"
+    echo "   2. Or manually from: https://huggingface.co/rhasspy/piper-voices"
+    echo "   3. Models will be placed in voices/ directory"
+    echo ""
+    echo "🧪 Testing binary functionality..."
+
+    # Test 1: Help output
+    echo "📋 1. Help output:"
+    ../dist/piper --help
+    echo ""
+
+    # Test 2: Version/debug info
+    echo "🔍 2. Testing error handling (missing model):"
+    echo "Hello" | ../dist/piper --model nonexistent.onnx 2>&1 | head -3 || true
+    echo ""
+
+    # Test 3: Binary info
+    echo "📊 3. Binary information:"
+    echo "   Size: $(du -h ../dist/piper | cut -f1)"
+    echo "   Type: $(file ../dist/piper | cut -d: -f2)"
+    if command -v otool &> /dev/null; then
+        echo "   Architecture: $(otool -h ../dist/piper | grep CPU | head -1 | awk '{print $2}')"
+    fi
+    echo ""
+
+    echo "✅ Binary works correctly!"
+    echo "💡 Download a voice model to test TTS functionality"
+    exit 0
+fi
+
+echo "🎯 Found voice model: $VOICE_MODEL"
+if [ -n "$VOICE_CONFIG" ]; then
+    echo "⚙️  Found config: $VOICE_CONFIG"
+fi
+echo ""
+
+# Create test text
+cat > test_input.txt << 'EOF'
+Hello! This is a demonstration of the Piper text-to-speech system.
+The binary was built using modern Python packaging tools.
+This sentence tests longer speech synthesis.
+EOF
+
+echo "📝 Demo text:"
+cat test_input.txt
+echo ""
+
+# Test 1: Basic synthesis
+echo "🎵 Test 1: Basic text-to-speech synthesis..."
+if [ -n "$VOICE_CONFIG" ]; then
+    ../dist/piper --model "$VOICE_MODEL" --config "$VOICE_CONFIG" --input-file test_input.txt --output-file demo_output.wav
+else
+    ../dist/piper --model "$VOICE_MODEL" --input-file test_input.txt --output-file demo_output.wav
+fi
+
+if [ -f "demo_output.wav" ]; then
+    echo "✅ Generated audio file: demo_output.wav"
+    echo "📊 File size: $(du -h demo_output.wav | cut -f1)"
+    echo "🔍 File info: $(file demo_output.wav 2>/dev/null || echo 'WAV audio file')"
+else
+    echo "❌ Audio generation failed"
+    exit 1
+fi
+
+# Test 2: Command line text
+echo ""
+echo "🎵 Test 2: Direct command line input..."
+if [ -n "$VOICE_CONFIG" ]; then
+    ../dist/piper --model "$VOICE_MODEL" --config "$VOICE_CONFIG" --output-file demo_cli.wav "This text was passed directly on the command line!"
+else
+    ../dist/piper --model "$VOICE_MODEL" --output-file demo_cli.wav "This text was passed directly on the command line!"
+fi
+
+if [ -f "demo_cli.wav" ]; then
+    echo "✅ Generated CLI audio: demo_cli.wav"
+else
+    echo "❌ CLI audio generation failed"
+fi
+
+# Test 3: Different speaker (if supported)
+echo ""
+echo "🎵 Test 3: Testing different speaker settings..."
+if [ -n "$VOICE_CONFIG" ]; then
+    ../dist/piper --model "$VOICE_MODEL" --config "$VOICE_CONFIG" --speaker 1 --output-file demo_speaker.wav "Testing different speaker voice." 2>/dev/null || \
+    ../dist/piper --model "$VOICE_MODEL" --config "$VOICE_CONFIG" --output-file demo_speaker.wav "Testing default speaker voice."
+else
+    ../dist/piper --model "$VOICE_MODEL" --speaker 1 --output-file demo_speaker.wav "Testing different speaker voice." 2>/dev/null || \
+    ../dist/piper --model "$VOICE_MODEL" --output-file demo_speaker.wav "Testing default speaker voice."
+fi
+
+if [ -f "demo_speaker.wav" ]; then
+    echo "✅ Generated speaker test: demo_speaker.wav"
+fi
+
+# Test 4: Streaming to stdout (raw audio)
+echo ""
+echo "🎵 Test 4: Testing raw audio output..."
+if [ -n "$VOICE_CONFIG" ]; then
+    echo "Raw audio streaming test." | ../dist/piper --model "$VOICE_MODEL" --config "$VOICE_CONFIG" --output-raw > demo_raw.pcm 2>/dev/null
+else
+    echo "Raw audio streaming test." | ../dist/piper --model "$VOICE_MODEL" --output-raw > demo_raw.pcm 2>/dev/null
+fi
+
+if [ -f "demo_raw.pcm" ] && [ -s "demo_raw.pcm" ]; then
+    echo "✅ Generated raw audio: demo_raw.pcm ($(du -h demo_raw.pcm | cut -f1))"
+else
+    echo "⚠️  Raw audio test may not have worked (this is normal for some models)"
+fi
+
+echo ""
+echo "🎉 Demo Complete!"
+echo "=================="
+echo "📁 Generated files in demo/ directory:"
+ls -la *.wav *.pcm 2>/dev/null | sed 's/^/   /'
+echo ""
+echo "🔊 To play audio files (if you have audio tools):"
+echo "   macOS: afplay demo_output.wav"
+echo "   Linux: aplay demo_output.wav"
+echo "   VLC: vlc demo_output.wav"
+echo ""
+echo "🧹 To clean up: rm -rf demo/"

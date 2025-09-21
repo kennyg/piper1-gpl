@@ -48,7 +48,7 @@ class TestGenerator(nn.Module):
 
 def main() -> None:
     """Export test voice."""
-    with open(_TEST_CONFIG, "r", encoding="utf-8") as config_file:
+    with open(_TEST_CONFIG, encoding="utf-8") as config_file:
         config_dict = json.load(config_file)
         config = PiperConfig.from_dict(config_dict)
 

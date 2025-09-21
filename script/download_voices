@@ -1,17 +1,119 @@
-#!/usr/bin/env python3
-import sys
-import subprocess
-import venv
-from pathlib import Path
+#!/usr/bin/env bash
+set -e
 
-_DIR = Path(__file__).parent
-_PROGRAM_DIR = _DIR.parent
-_VENV_DIR = _PROGRAM_DIR / ".venv"
+# Change to project directory
+cd "$(dirname "$0")/.."
 
-if _VENV_DIR.exists():
-    context = venv.EnvBuilder().ensure_directories(_VENV_DIR)
-    python_exe = context.env_exe
-else:
-    python_exe = "python3"
+echo "🎤 Piper Voice Model Downloader"
+echo "==============================="
 
-subprocess.check_call([python_exe, "-m", "piper.download_voices"] + sys.argv[1:])
+# Load environment variables if .env exists
+if [ -f ".env" ]; then
+    echo "📋 Loading environment from .env..."
+    export $(grep -v '^#' .env | xargs)
+fi
+
+# Create voices directory
+mkdir -p voices
+cd voices
+
+echo "🔍 Checking available voice models..."
+
+# Function to download a voice model
+download_voice() {
+    local model_name="$1"
+    local model_url="$2"
+    local description="$3"
+
+    echo ""
+    echo "📥 Downloading: $description"
+    echo "🔗 Model: $model_name"
+
+    # Check if already exists
+    if [ -f "${model_name}.onnx" ] && [ -f "${model_name}.onnx.json" ]; then
+        echo "✅ Already downloaded: $model_name"
+        return 0
+    fi
+
+    # Use direct download with curl (most reliable for public models)
+    echo "🌐 Downloading directly from Hugging Face..."
+
+    # Extract repo and path parts
+    if [[ "$model_url" == rhasspy/piper-voices/* ]]; then
+        # Format: "rhasspy/piper-voices/en/en_GB/alan/medium"
+        repo="rhasspy/piper-voices"
+        subpath="${model_url#rhasspy/piper-voices/}"
+        base_url="https://huggingface.co/${repo}/resolve/main/${subpath}"
+    else
+        # Just repo name provided (fallback)
+        base_url="https://huggingface.co/${model_url}/resolve/main"
+    fi
+
+    # Download .onnx file
+    echo "  📦 Downloading ${model_name}.onnx..."
+    if ! curl -L --fail --progress-bar "${base_url}/${model_name}.onnx" -o "${model_name}.onnx"; then
+        echo "❌ Failed to download ${model_name}.onnx"
+        rm -f "${model_name}.onnx"
+        return 1
+    fi
+
+    # Download .json config
+    echo "  ⚙️  Downloading ${model_name}.onnx.json..."
+    if ! curl -L --fail --progress-bar "${base_url}/${model_name}.onnx.json" -o "${model_name}.onnx.json"; then
+        echo "❌ Failed to download ${model_name}.onnx.json"
+        rm -f "${model_name}.onnx" "${model_name}.onnx.json"
+        return 1
+    fi
+
+    # Verify download
+    if [ -f "${model_name}.onnx" ] && [ -f "${model_name}.onnx.json" ]; then
+        echo "✅ Downloaded: $model_name"
+        echo "   📊 Model size: $(du -h ${model_name}.onnx | cut -f1)"
+        echo "   ⚙️  Config size: $(du -h ${model_name}.onnx.json | cut -f1)"
+    else
+        echo "❌ Download failed: $model_name"
+        return 1
+    fi
+}
+
+# Default voice models to download (small, high-quality voices)
+echo "📋 Available voice models:"
+echo "   1. English (US) - Lessac (medium quality, ~13MB)"
+echo "   2. English (US) - AMY (low quality, ~2MB)"
+echo "   3. English (GB) - Alan (medium quality, ~13MB)"
+echo "   4. German - Thorsten (medium quality, ~13MB)"
+echo "   5. French - Siwis (medium quality, ~13MB)"
+echo ""
+
+# Interactive selection or download default
+if [ "$1" = "--all" ]; then
+    echo "📥 Downloading all recommended voices..."
+    download_voice "en_US-lessac-medium" "rhasspy/piper-voices" "English (US) - Lessac Medium"
+    download_voice "en_US-amy-medium" "rhasspy/piper-voices" "English (US) - AMY Medium"
+    download_voice "en_GB-alan-medium" "rhasspy/piper-voices" "English (GB) - Alan Medium"
+    download_voice "de_DE-thorsten-medium" "rhasspy/piper-voices" "German - Thorsten Medium"
+    download_voice "fr_FR-siwis-medium" "rhasspy/piper-voices" "French - Siwis Medium"
+elif [ "$1" = "--quick" ] || [ -z "$1" ]; then
+    echo "📥 Downloading recommended voice (English GB - Alan Low - smaller file)..."
+    download_voice "en_GB-alan-low" "rhasspy/piper-voices/en/en_GB/alan/low" "English (GB) - Alan Low"
+else
+    echo "❓ Usage:"
+    echo "   script/download_voices          # Download recommended voice"
+    echo "   script/download_voices --quick  # Download recommended voice"
+    echo "   script/download_voices --all    # Download all recommended voices"
+    echo ""
+    echo "💡 You can also download manually from: https://huggingface.co/rhasspy/piper-voices"
+    exit 1
+fi
+
+echo ""
+echo "🎉 Voice download complete!"
+echo "📁 Downloaded voices:"
+ls -lh *.onnx 2>/dev/null | sed 's/^/   /' || echo "   (No voices found)"
+
+echo ""
+echo "🎵 Next steps:"
+echo "   1. Run the demo: script/demo_binary"
+echo "   2. Test synthesis: uv run piper --model voices/en_US-lessac-medium.onnx --output-file test.wav \"Hello world!\""
+echo ""
+echo "📚 More voices available at: https://huggingface.co/rhasspy/piper-voices"

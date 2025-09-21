@@ -7,9 +7,10 @@ import re
 import threading
 import unicodedata
 import wave
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Iterable, Optional, Sequence, Tuple, Union
+from typing import Any, Optional, Tuple, Union
 
 import numpy as np
 import onnxruntime
@@ -136,7 +137,7 @@ class PiperVoice:
             config_path = f"{model_path}.json"
             _LOGGER.debug("Guessing voice config path: %s", config_path)
 
-        with open(config_path, "r", encoding="utf-8") as config_file:
+        with open(config_path, encoding="utf-8") as config_file:
             config_dict = json.load(config_file)
 
         providers: list[Union[str, tuple[str, dict[str, Any]]]]
